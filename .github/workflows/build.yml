@@ -1,0 +1,56 @@
+# Item 4-62 stage 5: build and unit-test labdesk on Windows, macOS and Linux.
+# Pull requests and master (main in the public repository): unit tests on all three. The release programs are kept as
+# artifacts (7 days) so a PC without Rust can try a build. The load tests (tests/load) start
+# servers and browsers and stay on the PC.
+name: build
+
+on:
+  push:
+    branches: [master, main]   # main: the public desklab repository
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  test:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: windows, os: windows-latest, exe: .exe }
+          - { name: macos, os: macos-latest, exe: "" }
+          - { name: linux, os: ubuntu-latest, exe: "" }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Unit tests
+        run: cargo test --workspace --locked --no-fail-fast
+      - name: Release build
+        run: cargo build --release --locked --bin labdesk --bin labdesk-pi --bin labdesk-codex --bin labdesk-claude
+      - name: Collect programs
+        shell: bash
+        run: |
+          mkdir -p dist
+          for b in labdesk labdesk-pi labdesk-codex labdesk-claude; do
+            cp "target/release/$b${{ matrix.exe }}" dist/
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: labdesk-${{ matrix.name }}
+          path: dist/
+          retention-days: 7

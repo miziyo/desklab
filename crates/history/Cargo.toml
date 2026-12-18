@@ -1,0 +1,13 @@
+[package]
+name = "labdesk-history"
+version.workspace = true
+edition = "2024"
+
+[dependencies]
+anyhow = "1.0.104"
+serde = { version = "1.0.229", features = ["derive"] }
+tokio = { version = "1.54.1", features = ["process", "time", "sync", "fs", "rt", "macros", "io-util"] }
+tracing = "0.1.44"
+
+[dev-dependencies]
+tokio = { version = "1.54.1", features = ["process", "time", "sync", "fs", "rt", "macros", "rt-multi-thread"] }

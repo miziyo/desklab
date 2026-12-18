@@ -1,0 +1,8 @@
+[package]
+name = "labdesk-redaction"
+version.workspace = true
+edition = "2024"
+
+[dependencies]
+regex = "1.13.1"
+serde_json = "1.0.154"

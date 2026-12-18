@@ -1,0 +1,8 @@
+[workspace]
+resolver = "3"
+members = ["crates/core", "crates/agent-acp", "crates/server", "crates/store", "crates/redaction", "crates/review", "crates/push", "crates/history", "crates/film"]
+
+# Item 4-62 stage 6: one version for every program. A release tag vX.Y.Z must match it
+# (.github/workflows/release.yml checks); labdesk compares it with the newest release.
+[workspace.package]
+version = "0.1.0"

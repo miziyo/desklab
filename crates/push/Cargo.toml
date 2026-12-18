@@ -1,0 +1,17 @@
+[package]
+name = "labdesk-push"
+version.workspace = true
+edition = "2024"
+
+[dependencies]
+aes-gcm = "0.10"
+anyhow = "1.0.104"
+base64 = "0.22.1"
+hkdf = "0.12"
+p256 = { version = "0.13", features = ["ecdh", "ecdsa"] }
+rand = "0.10.4"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+sha2 = "0.10"
+tokio = { version = "1.54.1", features = ["process", "time", "io-util"] }
+tracing = "0.1.44"

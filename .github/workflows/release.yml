@@ -1,0 +1,92 @@
+# Item 4-62 stage 6: a release for labdesk's update button.
+# Runs only when a tag vX.Y.Z is pushed (publishing is a person's decision, plan 4-62 step 9).
+# It builds the programs on Windows, macOS and Linux with LABDESK_UPDATE_REPO set to this
+# repository (so the programs look here for new versions), packs each system's programs in
+# labdesk-<os>-<arch>.zip (names as Rust's std::env::consts give them), writes SHA256SUMS.txt
+# and makes the GitHub release. labdesk downloads that zip, checks its hash and swaps itself.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  version:
+    name: tag matches Cargo.toml
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compare
+        shell: bash
+        run: |
+          want=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml)
+          if [[ "v$want" != "$GITHUB_REF_NAME" ]]; then
+            echo "Tag $GITHUB_REF_NAME does not match the workspace version $want"; exit 1
+          fi
+
+  build:
+    needs: version
+    name: ${{ matrix.asset }}
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - { os: windows-latest, exe: .exe, asset: labdesk-windows-x86_64.zip }
+          - { os: macos-latest, exe: "", asset: labdesk-macos-aarch64.zip }
+          # The older Ubuntu: its glibc is the oldest a Linux PC needs to run the programs.
+          - { os: ubuntu-22.04, exe: "", asset: labdesk-linux-x86_64.zip }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    env:
+      LABDESK_UPDATE_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+      - name: Unit tests
+        run: cargo test --workspace --locked --no-fail-fast
+      - name: Release build
+        run: cargo build --release --locked --bin labdesk --bin labdesk-pi --bin labdesk-codex --bin labdesk-claude
+      - name: Pack
+        shell: bash
+        run: |
+          mkdir -p dist
+          files=()
+          for b in labdesk labdesk-pi labdesk-codex labdesk-claude; do
+            cp "target/release/$b${{ matrix.exe }}" dist/
+            files+=("$b${{ matrix.exe }}")
+          done
+          cp LICENSE THIRD_PARTY_NOTICES.md dist/ 2>/dev/null && files+=(LICENSE THIRD_PARTY_NOTICES.md) || true
+          cd dist
+          if [[ "${{ runner.os }}" == Windows ]]; then 7z a -tzip "../${{ matrix.asset }}" "${files[@]}"; else zip -X "../${{ matrix.asset }}" "${files[@]}"; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.asset }}
+          path: ${{ matrix.asset }}
+          retention-days: 7
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: assets
+          merge-multiple: true
+      - name: Hashes and release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd assets
+          sha256sum labdesk-*.zip > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" labdesk-*.zip SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --title "labdesk $GITHUB_REF_NAME" --generate-notes --verify-tag

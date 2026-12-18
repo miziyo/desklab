@@ -1,0 +1,4 @@
+.wiki_lock
+.wiki_local.json
+__pycache__/
+*.pyc
